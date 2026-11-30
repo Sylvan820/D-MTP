@@ -89,7 +89,7 @@ Target：验证七个候选，提交接受前缀与修正/bonus
 设 \(A = x_a\) 是目标模型已经输出、但尚未处理的 token，已有上下文特征截止 \(x_{a-1}\)。MTP 读取上一位置的目标模型隐藏状态与 A，生成首候选 \(T_1 = x_{a+1}\)。我们使用的是**预测 T1 时的 MTP 隐藏状态**，而不是消费 T1 之后的隐藏状态。
 
 $$
-\Delta = W_{\mathrm{up}}\operatorname{SiLU}\!\left(W_{\mathrm{down}}\operatorname{RMSNorm}(\operatorname{stopgrad}(\mathbf h_{\mathrm{MTP}}))\right),\qquad W_{\mathrm{up,init}}=0.
+\Delta = W_{\mathrm{up}} W_{\mathrm{down}}\operatorname{RMSNorm}(h_{\mathrm{MTP}}).
 $$
 
 $$
@@ -104,7 +104,7 @@ DFlash 的输入为：
 
 ### 只在首候选槽位加残差
 
-归一化后的 MTP hidden 经过 rank-256 瓶颈：降维、SiLU、升维。**输出投影 W_up 初始化为零**，因此初始 Δ = 0，T1 保留原始 E(T1)。开源 27B 使用这一实现；120B 在残差分支内分别归一化 E(T1) 与 hidden，再拼接线性投影，输出投影同样零初始化。两者都只增强 T1，不替换原 embedding。
+归一化后的 MTP hidden 经过 rank-256 低秩线性投影：先降维，再升维，中间不使用激活函数。MTP hidden 保持 detach，**输出投影 W_up 初始化为零**，因此初始 Δ = 0，T1 保留原始 E(T1)。已有开源 27B checkpoint 的适配器在两次投影之间使用 SiLU；120B checkpoint 则在残差分支内分别归一化 E(T1) 与 hidden，再拼接线性投影。加载已有权重时，应按对应配置选择实现；上述低秩线性形式不改变已有权重的结构。
 
 **A 和六个 MASK 槽位不直接加残差，也不额外插入 hidden 槽位。** 后续位置通过 attention 读取增强后的 T1，间接受 MTP 表示影响。目标模型上下文沿用原特征投影与键/值缓存路径，不拼入 MTP 的 KV。
 

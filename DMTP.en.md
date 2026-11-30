@@ -90,7 +90,7 @@ We use **two anchors with a zero-initialized residual at T1's embedding slot**, 
 Let \(A = x_a\) be the token already emitted by Target but not yet processed by it. Available target-context features end at \(x_{a-1}\). MTP reads A and the preceding target hidden state to propose \(T_1 = x_{a+1}\). We use **the MTP hidden state that predicts T1**, not one obtained after consuming T1.
 
 $$
-\Delta = W_{\mathrm{up}}\operatorname{SiLU}\!\left(W_{\mathrm{down}}\operatorname{RMSNorm}(\operatorname{stopgrad}(\mathbf h_{\mathrm{MTP}}))\right),\qquad W_{\mathrm{up,init}}=0.
+\Delta = W_{\mathrm{up}} W_{\mathrm{down}}\operatorname{RMSNorm}(h_{\mathrm{MTP}}).
 $$
 
 $$
@@ -105,7 +105,7 @@ DFlash receives:
 
 ### A Residual at the First Candidate Only
 
-The normalized MTP hidden passes through a rank-256 bottleneck: down-projection, SiLU, and up-projection. **The output projection W_up is zero-initialized**, so T1 initially retains E(T1). The released 27B checkpoint uses this adapter. The 120B checkpoint instead normalizes E(T1) and hidden separately, then concatenates and projects them within a zero-initialized residual branch. Both preserve the original embedding and modify only T1.
+The normalized MTP hidden passes through a rank-256 linear adapter: a down-projection followed by an up-projection, with no activation between them. The MTP hidden is detached, and **the output projection W_up is zero-initialized**, so T1 initially retains E(T1). Existing released 27B checkpoints use SiLU between the two projections; the 120B checkpoint instead normalizes E(T1) and hidden separately, then concatenates and projects them within the residual branch. Existing checkpoints must be loaded with their corresponding adapter configurations; the low-rank linear formulation does not alter their architectures.
 
 **Neither A nor the six MASK slots receive a direct residual, and no extra hidden-state slot is inserted.** Later positions attend to the enhanced T1 and are influenced indirectly. The original target-context projection and key/value cache pathway remain unchanged; MTP KV is not appended.
 
