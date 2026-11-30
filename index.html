@@ -90,6 +90,7 @@ Target：验证七个候选，提交接受前缀与修正/bonus
 <pre><code class="language-text">[E(A), E(T1) + Δ, E(MASK), …, E(MASK)]
 </code></pre>
 <h3>只在首候选槽位加残差</h3>
+<p>W_down 先将隐藏状态降至 256 维，W_up 再映射回原维度；这种低秩参数化有助于稳定训练早期的梯度。</p>
 <p>归一化后的 MTP hidden 经过 rank-256 低秩线性投影：先降维，再升维，中间不使用激活函数。MTP hidden 保持 detach，<strong>输出投影 W_up 初始化为零</strong>，因此初始 Δ = 0，T1 保留原始 E(T1)。已有开源 27B checkpoint 的适配器在两次投影之间使用 SiLU；120B checkpoint 则在残差分支内分别归一化 E(T1) 与 hidden，再拼接线性投影。加载已有权重时，应按对应配置选择实现；上述低秩线性形式不改变已有权重的结构。</p>
 <p><strong>A 和六个 MASK 槽位不直接加残差，也不额外插入 hidden 槽位。</strong> 后续位置通过 attention 读取增强后的 T1，间接受 MTP 表示影响。目标模型上下文沿用原特征投影与键/值缓存路径，不拼入 MTP 的 KV。</p>
 <h3>双 Anchor 与训练边界</h3>
@@ -722,6 +723,7 @@ Target:  verify seven candidates and commit the accepted prefix plus correction/
 <pre><code class="language-text">[E(A), E(T1) + Δ, E(MASK), …, E(MASK)]
 </code></pre>
 <h3>A Residual at the First Candidate Only</h3>
+<p>W_down projects the hidden state to 256 dimensions, and W_up maps it back to the original width; this low-rank parameterization helps stabilize gradients early in training.</p>
 <p>The normalized MTP hidden passes through a rank-256 linear adapter: a down-projection followed by an up-projection, with no activation between them. The MTP hidden is detached, and <strong>the output projection W_up is zero-initialized</strong>, so T1 initially retains E(T1). Existing released 27B checkpoints use SiLU between the two projections; the 120B checkpoint instead normalizes E(T1) and hidden separately, then concatenates and projects them within the residual branch. Existing checkpoints must be loaded with their corresponding adapter configurations; the low-rank linear formulation does not alter their architectures.</p>
 <p><strong>Neither A nor the six MASK slots receive a direct residual, and no extra hidden-state slot is inserted.</strong> Later positions attend to the enhanced T1 and are influenced indirectly. The original target-context projection and key/value cache pathway remain unchanged; MTP KV is not appended.</p>
 <h3>Two Anchors and Training Boundaries</h3>

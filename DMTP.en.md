@@ -105,6 +105,8 @@ DFlash receives:
 
 ### A Residual at the First Candidate Only
 
+W_down projects the hidden state to 256 dimensions, and W_up maps it back to the original width; this low-rank parameterization helps stabilize gradients early in training.
+
 The normalized MTP hidden passes through a rank-256 linear adapter: a down-projection followed by an up-projection, with no activation between them. The MTP hidden is detached, and **the output projection W_up is zero-initialized**, so T1 initially retains E(T1). Existing released 27B checkpoints use SiLU between the two projections; the 120B checkpoint instead normalizes E(T1) and hidden separately, then concatenates and projects them within the residual branch. Existing checkpoints must be loaded with their corresponding adapter configurations; the low-rank linear formulation does not alter their architectures.
 
 **Neither A nor the six MASK slots receive a direct residual, and no extra hidden-state slot is inserted.** Later positions attend to the enhanced T1 and are influenced indirectly. The original target-context projection and key/value cache pathway remain unchanged; MTP KV is not appended.
